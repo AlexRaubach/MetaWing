@@ -6,6 +6,8 @@ require "rails/all"
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 
+require_relative "../lib/shed_stale_requests"
+
 module ListJuggleBrowser
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
@@ -18,6 +20,8 @@ module ListJuggleBrowser
     #
     # Gzip responses; the ranking tables are several hundred KB of repetitive HTML
     config.middleware.insert_before 0, Rack::Deflater
+    # Runs ahead of everything else so a stale request costs almost nothing
+    config.middleware.insert_before 0, ShedStaleRequests
 
     config.time_zone = "Eastern Time (US & Canada)"
     # config.eager_load_paths << Rails.root.join("extras")
