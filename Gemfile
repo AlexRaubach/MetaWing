@@ -40,6 +40,10 @@ gem 'redcarpet'
 
 gem 'turbolinks'
 
+# Reports Ruby GC, heap and Puma metrics to Heroku's dashboard
+# (needs the ruby-language-metrics and runtime-heroku-metrics labs features)
+gem 'barnes'
+
 # use scout for monitoring
 # gem 'scout_apm'
 
