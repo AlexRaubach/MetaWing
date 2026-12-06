@@ -5,7 +5,7 @@ ruby '4.0.10'
 
 gem 'pg'
 gem 'puma'
-gem 'rails', '~> 7.2'
+gem 'rails', '~> 8.1'
 
 # views
 
@@ -22,9 +22,6 @@ gem 'devise'
 gem 'exception_notification'
 gem 'jbuilder'
 gem 'jquery-rails'
-# 3.x rejects the quirks_mode option ActiveSupport 7.2 passes to JSON.generate,
-# which breaks every to_json / render json: call
-gem 'json', '~> 2.19'
 # No longer loaded implicitly as of Ruby 3.4; used by the show controllers
 gem 'ostruct'
 # gem 'webpacker'
