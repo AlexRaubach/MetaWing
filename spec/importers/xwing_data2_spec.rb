@@ -231,12 +231,66 @@ RSpec.describe Importers::XwingData2, :silence_output do
     end
   end
 
+  describe '#download_repository' do
+    let(:dataroot) { Rails.root.join('tmp', 'xwing-data2') }
+
+    # Builds a gzipped tarball laid out like GitHub's: a pax header, then
+    # everything nested under "<owner>-<repo>-<sha>/"
+    def github_tarball(files)
+      tar = StringIO.new
+      Gem::Package::TarWriter.new(tar) do |writer|
+        writer.add_file_simple('pax_global_header', 0o644, 0) { |_io| }
+        writer.mkdir('guidokessels-xwing-data2-abc123', 0o755)
+        files.each do |path, content|
+          writer.add_file_simple("guidokessels-xwing-data2-abc123/#{path}", 0o644, content.bytesize) { |io| io.write(content) }
+        end
+      end
+
+      gzipped = StringIO.new
+      Zlib::GzipWriter.wrap(gzipped) { |gzip| gzip.write(tar.string) }
+      gzipped.string
+    end
+
+    def stub_tarball(body, success: true, code: 200)
+      allow(HTTParty).to receive(:get).with(described_class::XWD2_TARBALL_URL, timeout: 60)
+                                      .and_return(double('response', success?: success, code: code, body: body))
+    end
+
+    after { FileUtils.rm_rf(dataroot) }
+
+    it 'unpacks the repository without its top-level directory, replacing any earlier copy' do
+      FileUtils.mkdir_p(dataroot)
+      File.write(dataroot.join('stale.json'), '{}')
+      stub_tarball(github_tarball('data/manifest.json' => '{"factions":[]}', 'package.json' => '{"version":"2.4.1"}'))
+
+      importer.download_repository
+
+      expect(dataroot.join('data/manifest.json').read).to eq('{"factions":[]}')
+      expect(dataroot.join('package.json').read).to eq('{"version":"2.4.1"}')
+      expect(dataroot.join('stale.json')).not_to exist
+      expect(importer.parse_json('data/manifest.json')).to eq('factions' => [])
+    end
+
+    it 'raises when GitHub does not return the tarball' do
+      stub_tarball('', success: false, code: 403)
+
+      expect { importer.download_repository }.to raise_error(/HTTP 403/)
+    end
+
+    it 'refuses entries that would land outside the data directory' do
+      stub_tarball(github_tarball('../../escaped.json' => '{}'))
+
+      expect { importer.download_repository }.to raise_error(/Refusing to extract/)
+      expect(Rails.root.join('escaped.json')).not_to exist
+    end
+  end
+
   describe '#sync_all' do
     let(:fixture_repo) { Rails.root.join('spec/fixtures/xwing-data2') }
 
     before do
-      # Stand in for cloning/pulling the xwing-data2 repository
-      allow(importer).to receive(:update_submodule) { importer.instance_variable_set(:@dataroot, fixture_repo) }
+      # Stand in for downloading the xwing-data2 repository
+      allow(importer).to receive(:download_repository) { importer.instance_variable_set(:@dataroot, fixture_repo) }
     end
 
     it 'does nothing when the stored version is already current' do
@@ -244,7 +298,7 @@ RSpec.describe Importers::XwingData2, :silence_output do
       allow(importer).to receive(:xwing_data2_version).and_return('9.9.9')
 
       expect(importer.sync_all).to be(false)
-      expect(importer).not_to have_received(:update_submodule)
+      expect(importer).not_to have_received(:download_repository)
       expect(Faction.count).to eq(0)
     end
 

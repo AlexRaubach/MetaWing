@@ -1,11 +1,14 @@
 require 'fileutils'
-require 'git'
 require 'base64'
+require 'rubygems/package'
+require 'stringio'
+require 'zlib'
 
 module Importers
   class XwingData2
     XWD2_URL = 'https://api.github.com/repos/guidokessels/xwing-data2/contents/package.json'.freeze
-    XWD2_GIT_URL = 'https://github.com/guidokessels/xwing-data2.git'.freeze
+    # The default branch as a gzipped tarball (GitHub redirects to codeload)
+    XWD2_TARBALL_URL = 'https://api.github.com/repos/guidokessels/xwing-data2/tarball'.freeze
 
     def parse_json(path)
       js_path = @dataroot + path
@@ -30,26 +33,41 @@ module Importers
       parsed_content&.dig('version')
     end
 
-    def update_submodule
-      @dataroot = Rails.root + 'tmp' + 'xwing-data2'
-      abs_path = @dataroot + '.git'
-      # puts abs_path
-      if !File.exist?(abs_path)
-        if Dir.exist?(@dataroot)
-          puts 'Deleting xwing-data2'
-          FileUtils.remove_dir(@dataroot, force = true)
+    # Fetches the repository as a tarball rather than cloning it: Heroku-26
+    # dynos have no git binary, and Scheduler runs start from a fresh
+    # filesystem anyway, so there is never an existing checkout to pull.
+    def download_repository
+      @dataroot = Rails.root.join('tmp', 'xwing-data2')
+      response = HTTParty.get(Importers::XwingData2::XWD2_TARBALL_URL, timeout: 60)
+      raise "Downloading xwing-data2 failed with HTTP #{response.code}" unless response.success?
+
+      FileUtils.rm_rf(@dataroot)
+      FileUtils.mkdir_p(@dataroot)
+      extract_tarball(response.body, @dataroot)
+    end
+
+    # Unpacks a GitHub tarball into destination, dropping the
+    # "<owner>-<repo>-<sha>/" directory every entry is nested under.
+    def extract_tarball(gzipped_tar, destination)
+      root = File.expand_path(destination)
+
+      Zlib::GzipReader.wrap(StringIO.new(gzipped_tar)) do |gzip|
+        Gem::Package::TarReader.new(gzip) do |tar|
+          tar.each do |entry|
+            relative = entry.full_name.split('/', 2)[1]
+            next if relative.blank?
+
+            target = File.expand_path(relative, root)
+            raise "Refusing to extract #{entry.full_name} outside #{root}" unless target.start_with?(root + File::SEPARATOR)
+
+            if entry.directory?
+              FileUtils.mkdir_p(target)
+            elsif entry.file?
+              FileUtils.mkdir_p(File.dirname(target))
+              File.binwrite(target, entry.read)
+            end
+          end
         end
-        puts 'Cloning the repository'
-        Git.clone(Importers::XwingData2::XWD2_GIT_URL, @dataroot.to_s)
-      elsif !File.directory?(abs_path)
-        puts 'Deleting xwing-data2 because it is a submodule'
-        FileUtils.remove_dir(@dataroot, force = true)
-        puts 'Cloning the repository to replace the submodule'
-        Git.clone(Importers::XwingData2::XWD2_GIT_URL, @dataroot.to_s)
-      else
-        puts 'Updating to the latest from the repository'
-        g = Git.open(@dataroot)
-        g.pull
       end
     end
 
@@ -59,7 +77,7 @@ module Importers
 
       return false if github_version == latest_update
 
-      update_submodule
+      download_repository
       @manifest = parse_json('data/' + 'manifest.json')
 
       sync_factions

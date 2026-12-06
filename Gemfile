@@ -31,7 +31,6 @@ gem 'ostruct'
 gem 'chartkick'
 gem 'chunky_png', require: false
 gem 'execjs'
-gem 'git'
 gem 'groupdate', require: 'groupdate'
 gem 'httparty'
 gem 'nokogiri'

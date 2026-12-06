@@ -75,8 +75,6 @@ GEM
       securerandom (>= 0.3)
       tzinfo (~> 2.0, >= 2.0.5)
       uri (>= 0.13.1)
-    addressable (2.10.0)
-      public_suffix (>= 2.0.2, < 8.0)
     barnes (1.0.1)
       json
       logger
@@ -121,12 +119,6 @@ GEM
     ffi (1.17.4)
     font-awesome-rails (4.7.0.9)
       railties (>= 3.2, < 9.0)
-    git (6.0.0)
-      activesupport (>= 7.0.9)
-      addressable (~> 2.9)
-      logger (~> 1.6)
-      process_executer (~> 4.1)
-      rchardet (~> 1.9)
     globalid (1.5.0)
       activesupport (>= 6.1)
     groupdate (6.8.0)
@@ -202,13 +194,10 @@ GEM
       prettyprint
     prettyprint (0.2.1)
     prism (2.1.0)
-    process_executer (4.1.3)
-      track_open_instances (~> 0.1)
     pry (0.16.1)
       coderay (~> 1.1)
       method_source (~> 1.0)
       reline (>= 0.6.0)
-    public_suffix (7.1.0)
     puma (8.1.4)
       nio4r (~> 2.0)
     racc (1.8.1)
@@ -258,7 +247,6 @@ GEM
       logger
       prism (>= 1.6.0)
       tsort
-    rchardet (1.10.2)
     rdoc (8.1.0)
       erb
       prism (>= 1.6.0)
@@ -313,7 +301,6 @@ GEM
     thor (1.5.0)
     tilt (2.10.0)
     timeout (0.6.1)
-    track_open_instances (0.1.15)
     tsort (0.2.0)
     turbolinks (5.2.1)
       turbolinks-source (~> 5.2)
@@ -347,7 +334,6 @@ DEPENDENCIES
   exception_notification
   execjs
   font-awesome-rails
-  git
   groupdate
   haml
   httparty
